@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐷 PigFarm Manager — Desktop</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#f0faf4;min-height:100vh;display:flex;}
+  :root{--green:#2d7a4f;--green-light:#e8f5ee;--red:#c0392b;--red-light:#fdecea;--blue:#1a6fa8;--amber:#c87a1a;--text:#1a2e23;--muted:#6b8c78;--border:#d4e8da;--card:#fff;}
+  /* Sidebar */
+  .sidebar{width:220px;min-height:100vh;background:var(--green);color:white;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;}
+  .sidebar-logo{padding:24px 20px 20px;border-bottom:1px solid rgba(255,255,255,0.15);}
+  .sidebar-logo h1{font-size:16px;font-weight:800;}
+  .sidebar-logo p{font-size:11px;opacity:0.7;margin-top:4px;}
+  .sync-status{padding:10px 20px;font-size:11px;border-bottom:1px solid rgba(255,255,255,0.15);}
+  .sync-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#ef4444;}
+  .sync-dot.connected{background:#22c55e;}
+  .nav-item{display:block;padding:12px 20px;color:rgba(255,255,255,0.8);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-size:13px;font-weight:600;transition:background 0.15s;}
+  .nav-item:hover{background:rgba(255,255,255,0.1);color:white;}
+  .nav-item.active{background:rgba(255,255,255,0.2);color:white;}
+  .nav-item span{margin-right:10px;}
+  /* Main */
+  .main{margin-left:220px;flex:1;display:flex;flex-direction:column;}
+  .topbar{background:white;padding:14px 28px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50;}
+  .topbar h2{font-size:18px;font-weight:800;color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;}
+  .content{padding:24px 28px;flex:1;}
+  /* Cards */
+  .card{background:white;border-radius:12px;padding:20px;margin-bottom:20px;border:1px solid var(--border);box-shadow:0 1px 4px rgba(0,0,0,0.04);}
+  .card h3{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:16px;}
+  .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;}
+  .stat-card{background:white;border-radius:12px;padding:20px;border:1px solid var(--border);text-align:center;}
+  .stat-card .num{font-size:36px;font-weight:800;color:var(--green);line-height:1;}
+  .stat-card .lbl{font-size:12px;color:var(--muted);margin-top:6px;font-weight:500;}
+  /* Table */
+  .tbl-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;padding:10px 12px;border-bottom:2px solid var(--border);font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;}
+  td{padding:11px 12px;border-bottom:1px solid var(--border);color:var(--text);}
+  tr:last-child td{border:none;}
+  tr:hover td{background:#f9fdf9;}
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+  .badge-green{background:var(--green-light);color:var(--green);}
+  .badge-red{background:var(--red-light);color:var(--red);}
+  .badge-amber{background:#fff8ee;color:var(--amber);}
+  .badge-blue{background:#e8f4fd;color:var(--blue);}
+  /* Forms */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+  .form-group{display:flex;flex-direction:column;gap:5px;}
+  .form-group label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;}
+  .form-group input,.form-group select,.form-group textarea{padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);background:white;width:100%;}
+  .form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--green);}
+  .btn{padding:10px 20px;border-radius:8px;font-size:14px;font-weight:700;border:none;cursor:pointer;transition:opacity 0.15s;}
+  .btn:hover{opacity:0.88;}
+  .btn-green{background:var(--green);color:white;}
+  .btn-red{background:var(--red);color:white;}
+  .btn-outline{background:white;color:var(--green);border:2px solid var(--green);}
+  .btn-sm{padding:6px 12px;font-size:12px;}
+  /* Pages */
+  .page{display:none;}
+  .page.active{display:block;}
+  /* Toast */
+  #toast{position:fixed;bottom:24px;right:24px;background:#1a2e23;color:white;padding:12px 20px;border-radius:10px;font-size:14px;font-weight:600;display:none;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,0.25);}
+  .profit-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;}
+  .profit-row:last-child{border:none;}
+  .amt-pos{color:#15803d;font-weight:700;}
+  .amt-neg{color:var(--red);font-weight:700;}
+  .empty-msg{text-align:center;padding:40px;color:var(--muted);font-size:14px;}
+  .section-tabs{display:flex;gap:8px;margin-bottom:20px;}
+  .stab{padding:8px 16px;border-radius:8px;border:1.5px solid var(--border);background:white;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted);}
+  .stab.active{background:var(--green);color:white;border-color:var(--green);}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-right:4px;}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <h1>🐷 PigFarm Manager</h1>
+    <p>Desktop Dashboard</p>
+  </div>
+  <div class="sync-status">
+    <span class="sync-dot" id="sync-dot"></span>
+    <span id="sync-label">Connecting...</span>
+  </div>
+  <button class="nav-item active" onclick="showPage('dashboard',this)"><span>🏠</span>Dashboard</button>
+  <button class="nav-item" onclick="showPage('herd',this)"><span>🐷</span>Herd</button>
+  <button class="nav-item" onclick="showPage('batches',this)"><span>🐣</span>Batches</button>
+  <button class="nav-item" onclick="showPage('breeding',this)"><span>🍼</span>Breeding</button>
+  <button class="nav-item" onclick="showPage('mortality',this)"><span>⚰️</span>Mortality</button>
+  <button class="nav-item" onclick="showPage('finance',this)"><span>💰</span>Finance</button>
+  <button class="nav-item" onclick="showPage('feeding',this)"><span>🌾</span>Feeding</button>
+  <div style="flex:1"></div>
+  <div style="padding:16px;border-top:1px solid rgba(255,255,255,0.15)">
+    <button class="btn btn-outline" style="width:100%;background:rgba(255,255,255,0.1);color:white;border-color:rgba(255,255,255,0.3)" onclick="forcePull()">↓ Pull from Phone</button>
+    <button class="btn btn-green" style="width:100%;margin-top:8px;background:rgba(255,255,255,0.2)" onclick="forcePush()">↑ Push to Phone</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h2 id="page-title">Dashboard</h2>
+    <div class="topbar-right">
+      <span style="font-size:12px;color:var(--muted)" id="last-sync-label">Not synced yet</span>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="stats-row">
+        <div class="stat-card"><div class="num" id="d-pigs">0</div><div class="lbl">Pigs Alive</div></div>
+        <div class="stat-card"><div class="num" style="color:var(--red)" id="d-ready">0</div><div class="lbl">Market Ready</div></div>
+        <div class="stat-card"><div class="num" style="color:#9d174d" id="d-preg">0</div><div class="lbl">Pregnant Sows</div></div>
+        <div class="stat-card"><div class="num" style="color:var(--amber)" id="d-batches">0</div><div class="lbl">Batches</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div class="card">
+          <h3>🐷 Herd by Stage</h3>
+          <div id="d-stage-breakdown"></div>
+        </div>
+        <div class="card">
+          <h3>💰 Financial Summary</h3>
+          <div id="d-finance-summary"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📅 Upcoming Farrowings</h3>
+        <div id="d-farrowings"></div>
+      </div>
+    </div>
+
+    <!-- HERD -->
+    <div id="page-herd" class="page">
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:20px;">
+        <div class="card">
+          <h3>All Pigs</h3>
+          <div style="margin-bottom:12px;display:flex;gap:8px;">
+            <input type="text" id="herd-search" placeholder="Search by name, ID, breed, kraal..." oninput="renderHerdTable()" style="flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;">
+            <select id="herd-stage-filter" onchange="renderHerdTable()" style="padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;">
+              <option value="">All Stages</option>
+              <option value="piglet">Piglet</option>
+              <option value="grow">Grower</option>
+              <option value="finish">Finisher</option>
+              <option value="breed">Breeder</option>
+              <option value="gestation">Gestation</option>
+            </select>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Name</th><th>DOB</th><th>Breed</th><th>Sex</th><th>Stage</th><th>Weight</th><th>Kraal</th><th>Batch</th><th>Actions</th></tr></thead>
+              <tbody id="herd-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>➕ Register New Pig</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group"><label>Name / Tag ID</label><input type="text" id="new-name" placeholder="e.g. Sow #1"></div>
+            <div class="form-group"><label>Date of Birth</label><input type="date" id="new-dob"></div>
+            <div class="form-group"><label>Breed</label>
+              <select id="new-breed"><option>Large White</option><option>Landrace</option><option>Duroc</option><option>Camborough</option><option>Local Breed</option><option>Crossbreed</option></select>
+            </div>
+            <div class="form-group"><label>Sex</label>
+              <select id="new-sex"><option>Castrated Male</option><option>Female (Gilt)</option><option>Female (Sow)</option><option>Male (Boar)</option></select>
+            </div>
+            <div class="form-group"><label>Stage</label>
+              <select id="new-stage"><option value="piglet">Piglet</option><option value="grow">Grower</option><option value="finish">Finisher</option><option value="breed">Breeding</option><option value="gestation">Gestation</option></select>
+            </div>
+            <div class="form-group"><label>Weight (kg)</label><input type="number" id="new-weight" placeholder="e.g. 1.5" step="0.1"></div>
+            <div class="form-group"><label>Kraal / Pen</label><input type="text" id="new-kraal" placeholder="e.g. Farrowing Pen 1"></div>
+            <div class="form-group"><label>Notes</label><textarea id="new-notes" rows="2" placeholder="Health, source..."></textarea></div>
+            <button class="btn btn-green" onclick="addPig()">🐷 Register Pig</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATCHES -->
+    <div id="page-batches" class="page">
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:20px;">
+        <div class="card">
+          <h3>All Batches</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Batch Name</th><th>DOB</th><th>Mother</th><th>Kraal</th><th>Stage</th><th>Alive</th><th>Avg Wt</th><th>Actions</th></tr></thead>
+              <tbody id="batches-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>➕ Create New Batch</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group"><label>Batch Name</label><input type="text" id="nb-name" placeholder="e.g. Rose Litter June 2026"></div>
+            <div class="form-group"><label>Mother / Sow Name</label><input type="text" id="nb-sow" placeholder="e.g. Mama Rose"></div>
+            <div class="form-group"><label>Date of Birth</label><input type="date" id="nb-dob"></div>
+            <div class="form-group"><label>Number of Pigs</label><input type="number" id="nb-count" placeholder="e.g. 8" min="1"></div>
+            <div class="form-group"><label>Breed</label>
+              <select id="nb-breed"><option>Large White</option><option>Landrace</option><option>Duroc</option><option>Camborough</option><option>Local Breed</option><option>Crossbreed</option></select>
+            </div>
+            <div class="form-group"><label>Starting Weight (kg)</label><input type="number" id="nb-weight" placeholder="e.g. 1.3" step="0.1"></div>
+            <div class="form-group"><label>Kraal / Pen</label><input type="text" id="nb-kraal" placeholder="e.g. Farrowing Pen 1"></div>
+            <div class="form-group"><label>Stage</label>
+              <select id="nb-stage"><option value="piglet">Piglet</option><option value="grow">Grower</option><option value="finish">Finisher</option></select>
+            </div>
+            <div class="form-group"><label>Notes</label><textarea id="nb-notes" rows="2"></textarea></div>
+            <button class="btn btn-green" onclick="createBatch()">🐣 Create Batch</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BREEDING -->
+    <div id="page-breeding" class="page">
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:20px;">
+        <div>
+          <div class="card">
+            <h3>🤰 Active Pregnancies</h3>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Sow</th><th>Boar</th><th>Mated</th><th>Expected</th><th>Days Left</th><th>Status</th></tr></thead>
+                <tbody id="breeding-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3>📋 Breeding History</h3>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Sow</th><th>Mated</th><th>Born</th><th>Alive</th><th>Stillborn</th><th>Status</th></tr></thead>
+                <tbody id="breeding-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>💕 Log New Mating</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group"><label>Sow / Gilt</label><select id="mate-sow-d"></select></div>
+            <div class="form-group"><label>Boar</label><select id="mate-boar-d"></select></div>
+            <div class="form-group"><label>Mating Date</label><input type="date" id="mate-date-d"></div>
+            <div class="form-group"><label>Notes</label><textarea id="mate-notes-d" rows="2" placeholder="Natural service or AI..."></textarea></div>
+            <button class="btn btn-green" onclick="logMating()">✓ Save Mating Record</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MORTALITY -->
+    <div id="page-mortality" class="page">
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:20px;">
+        <div class="card">
+          <h3>💀 Death Records</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Pig</th><th>Date</th><th>Stage</th><th>Cause</th><th>Age</th><th>Notes</th></tr></thead>
+              <tbody id="mortality-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>⚰️ Log a Death</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group"><label>Pig</label><select id="death-pig-d"></select></div>
+            <div class="form-group"><label>Date of Death</label><input type="date" id="death-date-d"></div>
+            <div class="form-group"><label>Cause</label>
+              <select id="death-cause-d">
+                <option>Scours / Diarrhea</option><option>Iron Deficiency Anemia</option>
+                <option>Respiratory Infection</option><option>Crushing / Overlying</option>
+                <option>Roundworm / Parasites</option><option>Erysipelas</option>
+                <option>African Swine Fever (ASF)</option><option>Foot-and-Mouth Disease (FMD)</option>
+                <option>Pneumonia</option><option>MMA</option><option>Old Age / Natural</option>
+                <option>Unknown / Sudden Death</option><option>Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Notes</label><textarea id="death-notes-d" rows="2"></textarea></div>
+            <button class="btn btn-red" onclick="logDeath()">✓ Record Death</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FINANCE -->
+    <div id="page-finance" class="page">
+      <div class="stats-row">
+        <div class="stat-card"><div class="num" style="color:#15803d;font-size:24px" id="f-revenue">$0</div><div class="lbl">Total Revenue</div></div>
+        <div class="stat-card"><div class="num" style="color:var(--red);font-size:24px" id="f-costs">$0</div><div class="lbl">Total Costs</div></div>
+        <div class="stat-card"><div class="num" style="font-size:24px" id="f-net">$0</div><div class="lbl">Net Profit</div></div>
+        <div class="stat-card"><div class="num" style="font-size:24px" id="f-margin">—</div><div class="lbl">Profit Margin</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:20px;">
+        <div class="card">
+          <h3>Recent Transactions</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Batch</th><th>Amount</th><th></th></tr></thead>
+              <tbody id="finance-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>📝 Log Entry</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group"><label>Type</label>
+              <select id="fin-type-d">
+                <option value="sale">🥩 Pig Sale (Revenue)</option>
+                <option value="feed">🌾 Feed Purchase</option>
+                <option value="med">💊 Medicine</option>
+                <option value="housing">🏗️ Housing & Utilities</option>
+                <option value="labour">👷 Labour</option>
+                <option value="other">📦 Other Expense</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Assign to Batch (optional)</label><select id="fin-batch-d"><option value="">— General —</option></select></div>
+            <div class="form-group"><label>Amount ($)</label><input type="number" id="fin-amount-d" placeholder="e.g. 320" step="0.01"></div>
+            <div class="form-group"><label>Description</label><input type="text" id="fin-desc-d" placeholder="e.g. Sold Pig #1 at market"></div>
+            <button class="btn btn-green" onclick="logFinance()">✓ Save Entry</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEEDING -->
+    <div id="page-feeding" class="page">
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:20px;">
+        <div class="card">
+          <h3>Recent Feed Logs</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Pig / Group</th><th>Feed Type</th><th>Amount (kg)</th><th>Cost</th><th>Notes</th></tr></thead>
+              <tbody id="feed-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>🌾 Log Feeding</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group"><label>Pig / Group</label><select id="feed-pig-d"></select></div>
+            <div class="form-group"><label>Feed Type</label>
+              <select id="feed-type-d">
+                <option>Finisher Meal (14% CP)</option><option>Grower Pellets (16% CP)</option>
+                <option>Starter Pellets (18% CP)</option><option>Sow & Weaner Meal</option>
+                <option>Maize / Bran Mix</option><option>Creep Feed</option><option>Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Amount (kg)</label><input type="number" id="feed-amount-d" placeholder="e.g. 21" step="0.5"></div>
+            <div class="form-group"><label>Cost per kg ($)</label><input type="number" id="feed-cost-d" placeholder="e.g. 0.45" step="0.01"></div>
+            <div class="form-group"><label>Notes</label><textarea id="feed-notes-d" rows="2" placeholder="Observations..."></textarea></div>
+            <button class="btn btn-green" onclick="logFeed()">✓ Save Feed Log</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Data ─────────────────────────────────────────────────────────
+let data = { pigs:[], batches:[], breedingRecords:[], mortalityRecords:[], financeRecords:[], feedLogs:[], feedStockKg:0, pricePerKg:0, feedCostPerKg:0, counters:{pigCounter:1,breedCounter:1,deathCounter:1,financeCounter:1,batchCounter:1,feedLogCounter:1} };
+let ws;
+let currentPage = 'dashboard';
+
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STAGE_LABEL = {piglet:'Piglet',grow:'Grower',finish:'Finisher',breed:'Breeder',gestation:'Pregnant'};
+const FIN_LABEL = {sale:'🥩 Pig Sale',feed:'🌾 Feed',med:'💊 Medicine',housing:'🏗️ Housing',labour:'👷 Labour',other:'📦 Other'};
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d.indexOf('T')>=0?d:d+'T00:00:00');
+  return dt.getDate()+' '+MONTHS[dt.getMonth()]+' '+dt.getFullYear();
+}
+function daysUntil(ds) {
+  const d = new Date(ds+'T00:00:00'); d.setHours(0,0,0,0);
+  const n = new Date(); n.setHours(0,0,0,0);
+  return Math.round((d-n)/86400000);
+}
+function getAge(dob) {
+  const days = Math.floor((Date.now()-new Date(dob+'T00:00:00'))/86400000);
+  if (days<14) return days+'d'; if (days<90) return Math.floor(days/7)+'wk'; return Math.floor(days/30)+'mo';
+}
+function getBatchName(id) {
+  const b = data.batches.find(x=>x.id===id);
+  return b?b.name:'—';
+}
+
+// ── Toast ────────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display='block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>t.style.display='none', 3000);
+}
+
+// ── WebSocket connection ─────────────────────────────────────────
+function connect() {
+  ws = new WebSocket('ws://'+location.host);
+  ws.onopen = () => { document.getElementById('sync-dot').classList.add('connected'); document.getElementById('sync-label').textContent = 'Connected'; };
+  ws.onclose = () => { document.getElementById('sync-dot').classList.remove('connected'); document.getElementById('sync-label').textContent = 'Disconnected'; setTimeout(connect, 3000); };
+  ws.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'sync' && msg.data) {
+        data = msg.data;
+        document.getElementById('last-sync-label').textContent = 'Last sync: '+new Date().toLocaleTimeString();
+        renderAll();
+        toast('📱 Data synced');
+      }
+    } catch(err) {}
+  };
+}
+
+function pushData() {
+  data.lastUpdated = new Date().toISOString();
+  data.lastUpdatedBy = 'desktop';
+  fetch('/api/data', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(()=>{ document.getElementById('last-sync-label').textContent = 'Last sync: '+new Date().toLocaleTimeString(); toast('✅ Saved & synced to phone'); })
+    .catch(()=>toast('❌ Sync failed'));
+}
+
+function forcePull() { fetch('/api/data').then(r=>r.json()).then(d=>{ data=d; renderAll(); toast('↓ Data pulled from server'); }); }
+function forcePush() { pushData(); }
+
+// ── Navigation ───────────────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  currentPage = name;
+  const titles = {dashboard:'Dashboard',herd:'Herd Management',batches:'Batch Management',breeding:'Breeding & Farrowing',mortality:'Mortality Records',finance:'Finance',feeding:'Feed Logs'};
+  document.getElementById('page-title').textContent = titles[name] || name;
+  renderAll();
+}
+
+// ── Render all ───────────────────────────────────────────────────
+function renderAll() {
+  renderDashboard();
+  renderHerdTable();
+  renderBatches();
+  renderBreeding();
+  renderMortality();
+  renderFinance();
+  renderFeeding();
+  populateForms();
+}
+
+// ── Dashboard ────────────────────────────────────────────────────
+function renderDashboard() {
+  const alive = data.pigs.filter(p=>!p.dead);
+  document.getElementById('d-pigs').textContent = alive.length;
+  document.getElementById('d-ready').textContent = alive.filter(p=>p.stage==='finish'&&p.weight>=80).length;
+  document.getElementById('d-preg').textContent = (data.breedingRecords||[]).filter(r=>r.status==='pregnant').length;
+  document.getElementById('d-batches').textContent = (data.batches||[]).length;
+
+  const stages = {piglet:0,grow:0,finish:0,breed:0,gestation:0};
+  alive.forEach(p=>{if(stages[p.stage]!==undefined)stages[p.stage]++;});
+  const colors = {piglet:'#f59e0b',grow:'#3b82f6',finish:'#2d7a4f',breed:'#9d174d',gestation:'#7c3aed'};
+  const total = alive.length || 1;
+  document.getElementById('d-stage-breakdown').innerHTML = Object.keys(stages).map(s=>{
+    const c=stages[s]; if(!c)return '';
+    const pct=Math.round((c/total)*100);
+    return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:4px"><span>${STAGE_LABEL[s]}</span><span style="color:var(--muted)">${c} pigs</span></div><div style="background:var(--border);border-radius:20px;height:8px"><div style="height:100%;border-radius:20px;width:${pct}%;background:${colors[s]}"></div></div></div>`;
+  }).join('') || '<p class="empty-msg">No pigs registered yet</p>';
+
+  const allRev = (data.financeRecords||[]).filter(r=>r.type==='sale').reduce((s,r)=>s+r.amount,0);
+  const allCost = (data.financeRecords||[]).filter(r=>r.type!=='sale').reduce((s,r)=>s+r.amount,0);
+  const net = allRev - allCost;
+  document.getElementById('d-finance-summary').innerHTML = `
+    <div class="profit-row"><span>Total Revenue</span><span class="amt-pos">+$${allRev.toFixed(2)}</span></div>
+    <div class="profit-row"><span>Total Costs</span><span class="amt-neg">-$${allCost.toFixed(2)}</span></div>
+    <div class="profit-row" style="font-weight:700"><span>Net Profit</span><span class="${net>=0?'amt-pos':'amt-neg'}">${net>=0?'+':'-'}$${Math.abs(net).toFixed(2)}</span></div>`;
+
+  const upcoming = (data.breedingRecords||[]).filter(r=>r.status==='pregnant').sort((a,b)=>new Date(a.expectedDate)-new Date(b.expectedDate)).slice(0,5);
+  document.getElementById('d-farrowings').innerHTML = upcoming.length===0
+    ? '<p class="empty-msg">No active pregnancies</p>'
+    : upcoming.map(r=>{const d=daysUntil(r.expectedDate);const col=d<=0?'var(--red)':d<=7?'var(--amber)':'var(--green)';return `<div class="profit-row"><span><strong>#${r.sowId} ${r.sowName}</strong> — Expected ${fmtDate(r.expectedDate)}</span><span style="color:${col};font-weight:700">${d<=0?Math.abs(d)+'d overdue':d+'d left'}</span></div>`;}).join('');
+}
+
+// ── Herd table ───────────────────────────────────────────────────
+function renderHerdTable() {
+  const search = (document.getElementById('herd-search')?.value||'').toLowerCase();
+  const stageF = document.getElementById('herd-stage-filter')?.value||'';
+  let list = (data.pigs||[]).filter(p=>!p.dead);
+  if (stageF) list = list.filter(p=>p.stage===stageF);
+  if (search) list = list.filter(p=>p.name.toLowerCase().indexOf(search)>=0||String(p.id).indexOf(search)>=0||(p.breed||'').toLowerCase().indexOf(search)>=0||(p.kraal||'').toLowerCase().indexOf(search)>=0);
+  const tbody = document.getElementById('herd-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = list.length===0 ? '<tr><td colspan="10" class="empty-msg">No pigs found</td></tr>'
+    : list.map(p=>{
+      const ready = p.stage==='finish'&&p.weight>=80;
+      const badge = ready?'<span class="badge badge-red">Market Ready</span>':'<span class="badge badge-'+({piglet:'amber',grow:'blue',finish:'green',breed:'green',gestation:'blue'}[p.stage]||'green')+'">'+STAGE_LABEL[p.stage]+'</span>';
+      const bname = p.batchId?getBatchName(p.batchId):'—';
+      return `<tr><td><strong>#${p.id}</strong></td><td>${p.name}</td><td>${fmtDate(p.dob)} (${getAge(p.dob)})</td><td>${p.breed}</td><td>${p.sex}</td><td>${badge}</td><td>${p.weight}kg</td><td>${p.kraal||'—'}</td><td style="font-size:11px">${bname}</td><td><button class="btn btn-sm btn-outline" onclick="editPigWeight(${p.id})">Edit</button> <button class="btn btn-sm btn-red" onclick="deletePig(${p.id})">✕</button></td></tr>`;
+    }).join('');
+}
+
+function addPig() {
+  const name = document.getElementById('new-name').value.trim();
+  const dob = document.getElementById('new-dob').value;
+  if (!name||!dob) { toast('⚠️ Enter name and date of birth'); return; }
+  const pig = {id:data.counters.pigCounter++,name,dob,breed:document.getElementById('new-breed').value,sex:document.getElementById('new-sex').value,stage:document.getElementById('new-stage').value,weight:parseFloat(document.getElementById('new-weight').value)||1,kraal:document.getElementById('new-kraal').value.trim(),notes:document.getElementById('new-notes').value,dead:false,batchId:null};
+  data.pigs.push(pig);
+  ['new-name','new-dob','new-weight','new-kraal','new-notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  pushData(); renderAll(); toast('🐷 '+pig.name+' registered');
+}
+
+function editPigWeight(id) {
+  const p = data.pigs.find(x=>x.id===id);
+  if (!p) return;
+  const w = prompt('New weight for #'+id+' '+p.name+' (current: '+p.weight+'kg):', p.weight);
+  if (w && !isNaN(w)) { p.weight=parseFloat(w); pushData(); renderAll(); toast('✅ Weight updated'); }
+}
+
+function deletePig(id) {
+  const p = data.pigs.find(x=>x.id===id);
+  if (!p) return;
+  if (!confirm('Remove #'+id+' '+p.name+' from the herd?')) return;
+  p.dead = true; pushData(); renderAll(); toast('🗑️ Pig removed');
+}
+
+// ── Batches ──────────────────────────────────────────────────────
+function renderBatches() {
+  const tbody = document.getElementById('batches-tbody');
+  if (!tbody) return;
+  const blist = data.batches||[];
+  tbody.innerHTML = blist.length===0?'<tr><td colspan="8" class="empty-msg">No batches yet</td></tr>'
+    :blist.map(b=>{
+      const members = data.pigs.filter(p=>p.batchId===b.id&&!p.dead);
+      const dead = data.pigs.filter(p=>p.batchId===b.id&&p.dead).length;
+      const avgW = members.length?(members.reduce((s,p)=>s+p.weight,0)/members.length).toFixed(1)+'kg':'—';
+      return `<tr><td><strong>${b.name}</strong></td><td>${fmtDate(b.dob)}</td><td>${b.sowName||'—'}</td><td>${b.kraal||'—'}</td><td><span class="badge badge-blue">${STAGE_LABEL[b.stage]||b.stage}</span></td><td>${members.length}${dead?' (-'+dead+')':''}</td><td>${avgW}</td><td><button class="btn btn-sm btn-red" onclick="deleteBatch(${b.id})">✕</button></td></tr>`;
+    }).join('');
+}
+
+function createBatch() {
+  const name=document.getElementById('nb-name').value.trim();
+  const dob=document.getElementById('nb-dob').value;
+  const count=parseInt(document.getElementById('nb-count').value)||0;
+  if (!name||!dob||count<1){toast('⚠️ Enter batch name, DOB, and pig count');return;}
+  const sow=document.getElementById('nb-sow').value.trim();
+  const breed=document.getElementById('nb-breed').value;
+  const weight=parseFloat(document.getElementById('nb-weight').value)||1.3;
+  const kraal=document.getElementById('nb-kraal').value.trim()||'Farrowing Pen';
+  const stage=document.getElementById('nb-stage').value;
+  const notes=document.getElementById('nb-notes').value;
+  const batch={id:data.counters.batchCounter++,name,dob,sowName:sow||'—',kraal,stage,notes};
+  data.batches.push(batch);
+  for(let i=1;i<=count;i++){data.pigs.push({id:data.counters.pigCounter++,name:name+' #'+i,dob,breed,sex:'Castrated Male',stage,weight,kraal,mother:sow,notes:'',dead:false,batchId:batch.id});}
+  ['nb-name','nb-sow','nb-dob','nb-count','nb-weight','nb-kraal','nb-notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  pushData();renderAll();toast('🐣 Batch "'+name+'" created — '+count+' pigs');
+}
+
+function deleteBatch(id) {
+  const b=data.batches.find(x=>x.id===id);
+  if(!b)return;
+  if(!confirm('Delete batch "'+b.name+'"? Pigs remain in herd.'))return;
+  data.batches=data.batches.filter(x=>x.id!==id);
+  pushData();renderAll();toast('🗑️ Batch deleted');
+}
+
+// ── Breeding ─────────────────────────────────────────────────────
+function renderBreeding() {
+  const active=(data.breedingRecords||[]).filter(r=>r.status==='pregnant').sort((a,b)=>new Date(a.expectedDate)-new Date(b.expectedDate));
+  const tbody=document.getElementById('breeding-tbody');
+  if(tbody) tbody.innerHTML=active.length===0?'<tr><td colspan="6" class="empty-msg">No active pregnancies</td></tr>'
+    :active.map(r=>{const d=daysUntil(r.expectedDate);const col=d<=0?'var(--red)':d<=7?'var(--amber)':'var(--green)';return `<tr><td><strong>#${r.sowId} ${r.sowName}</strong></td><td>${r.boarName||'—'}</td><td>${fmtDate(r.matingDate)}</td><td>${fmtDate(r.expectedDate)}</td><td style="color:${col};font-weight:700">${d<=0?Math.abs(d)+'d overdue':d+'d'}</td><td><span class="badge ${d<=3?'badge-red':d<=7?'badge-amber':'badge-green'}">${d<=0?'OVERDUE':d+'d left'}</span></td></tr>`;}).join('');
+
+  const hist=(data.breedingRecords||[]).filter(r=>r.status!=='pregnant').sort((a,b)=>new Date(b.matingDate)-new Date(a.matingDate));
+  const hbody=document.getElementById('breeding-history-tbody');
+  if(hbody) hbody.innerHTML=hist.length===0?'<tr><td colspan="6" class="empty-msg">No history yet</td></tr>'
+    :hist.map(r=>`<tr><td><strong>${r.sowName}</strong></td><td>${fmtDate(r.matingDate)}</td><td>${fmtDate(r.actualBirthDate)||'—'}</td><td>${r.bornAlive||'—'}</td><td>${r.stillborn||'—'}</td><td><span class="badge ${r.status==='farrowed'?'badge-green':'badge-red'}">${r.status}</span></td></tr>`).join('');
+}
+
+function populateForms() {
+  const alive=data.pigs.filter(p=>!p.dead);
+  const sows=alive.filter(p=>(p.sex==='Female (Sow)'||p.sex==='Female (Gilt)')&&p.stage!=='gestation');
+  const boars=alive.filter(p=>p.sex==='Male (Boar)');
+
+  const sowSel=document.getElementById('mate-sow-d');
+  if(sowSel) sowSel.innerHTML=sows.length?sows.map(p=>`<option value="${p.id}">#${p.id} ${p.name}</option>`).join(''):'<option value="">No sow/gilt registered</option>';
+
+  const boarSel=document.getElementById('mate-boar-d');
+  if(boarSel) boarSel.innerHTML=boars.length?boars.map(p=>`<option value="${p.name}">#${p.id} ${p.name}</option>`).join(''):'<option value="">No boar registered</option>';
+
+  const deathSel=document.getElementById('death-pig-d');
+  if(deathSel) deathSel.innerHTML=alive.map(p=>`<option value="${p.id}">#${p.id} ${p.name} (${STAGE_LABEL[p.stage]})</option>`).join('');
+
+  const stageGroups={piglet:0,grow:0,finish:0,breed:0,gestation:0};
+  alive.forEach(p=>{if(stageGroups[p.stage]!==undefined)stageGroups[p.stage]++;});
+  const feedPigSel=document.getElementById('feed-pig-d');
+  if(feedPigSel){
+    const groupOpts=Object.keys(stageGroups).filter(s=>stageGroups[s]>0).map(s=>`<option value="All ${STAGE_LABEL[s]} (${stageGroups[s]})">All ${STAGE_LABEL[s]} (${stageGroups[s]} pigs)</option>`).join('');
+    const pigOpts=alive.map(p=>`<option value="#${p.id} ${p.name}">#${p.id} ${p.name}</option>`).join('');
+    feedPigSel.innerHTML='<optgroup label="Groups">'+groupOpts+'</optgroup><optgroup label="Individual">'+pigOpts+'</optgroup>';
+  }
+
+  const finBatch=document.getElementById('fin-batch-d');
+  if(finBatch) finBatch.innerHTML='<option value="">— General —</option>'+(data.batches||[]).map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+}
+
+function logMating() {
+  const sowId=parseInt(document.getElementById('mate-sow-d').value);
+  const boarName=document.getElementById('mate-boar-d').value;
+  const matingDate=document.getElementById('mate-date-d').value;
+  if(!sowId||!matingDate){toast('⚠️ Select a sow and enter mating date');return;}
+  const sow=data.pigs.find(p=>p.id===sowId);
+  const expDate=new Date(matingDate+'T00:00:00');expDate.setDate(expDate.getDate()+114);
+  const expectedDate=expDate.toISOString().slice(0,10);
+  data.breedingRecords.push({id:data.counters.breedCounter++,sowId,sowName:sow?sow.name:'Sow #'+sowId,boarName,matingDate,expectedDate,status:'pregnant',actualBirthDate:'',totalBorn:0,bornAlive:0,stillborn:0,notes:document.getElementById('mate-notes-d').value});
+  if(sow){sow.stage='gestation';}
+  document.getElementById('mate-date-d').value='';document.getElementById('mate-notes-d').value='';
+  pushData();renderAll();toast('💕 Mating logged — expected '+fmtDate(expectedDate));
+}
+
+// ── Mortality ────────────────────────────────────────────────────
+function renderMortality() {
+  const tbody=document.getElementById('mortality-tbody');
+  if(!tbody)return;
+  const sorted=[...(data.mortalityRecords||[])].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  tbody.innerHTML=sorted.length===0?'<tr><td colspan="6" class="empty-msg">No deaths recorded</td></tr>'
+    :sorted.map(r=>`<tr><td><strong>#${r.pigId} ${r.pigName}</strong></td><td>${fmtDate(r.date)}</td><td>${STAGE_LABEL[r.stageAtDeath]||r.stageAtDeath}</td><td>${r.cause}</td><td>${Math.floor(r.ageDays/7)}wk</td><td style="font-size:12px">${r.notes||'—'}</td></tr>`).join('');
+}
+
+function logDeath() {
+  const pigId=parseInt(document.getElementById('death-pig-d').value);
+  const date=document.getElementById('death-date-d').value;
+  if(!pigId||!date){toast('⚠️ Select pig and date');return;}
+  const pig=data.pigs.find(p=>p.id===pigId);if(!pig)return;
+  const ageDays=Math.max(0,Math.floor((new Date(date)-new Date(pig.dob+'T00:00:00'))/86400000));
+  data.mortalityRecords.push({id:data.counters.deathCounter++,pigId,pigName:pig.name,stageAtDeath:pig.stage,date,cause:document.getElementById('death-cause-d').value,ageDays,notes:document.getElementById('death-notes-d').value});
+  pig.dead=true;
+  document.getElementById('death-date-d').value='';document.getElementById('death-notes-d').value='';
+  pushData();renderAll();toast('⚰️ Death recorded for '+pig.name);
+}
+
+// ── Finance ──────────────────────────────────────────────────────
+function renderFinance() {
+  const recs=data.financeRecords||[];
+  const rev=recs.filter(r=>r.type==='sale').reduce((s,r)=>s+r.amount,0);
+  const cost=recs.filter(r=>r.type!=='sale').reduce((s,r)=>s+r.amount,0);
+  const net=rev-cost;
+  document.getElementById('f-revenue').textContent='$'+rev.toFixed(0);
+  document.getElementById('f-costs').textContent='$'+cost.toFixed(0);
+  const netEl=document.getElementById('f-net');
+  netEl.textContent=(net>=0?'+':'-')+'$'+Math.abs(net).toFixed(0);
+  netEl.style.color=net>=0?'#15803d':'var(--red)';
+  document.getElementById('f-margin').textContent=rev>0?Math.round((net/rev)*100)+'%':'—';
+  const tbody=document.getElementById('finance-tbody');
+  if(!tbody)return;
+  const sorted=[...recs].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,30);
+  tbody.innerHTML=sorted.length===0?'<tr><td colspan="6" class="empty-msg">No transactions yet</td></tr>'
+    :sorted.map(r=>{const bname=r.batchId?getBatchName(r.batchId):'—';return `<tr><td>${fmtDate(r.date)}</td><td>${FIN_LABEL[r.type]||r.type}</td><td>${r.desc}</td><td style="font-size:11px">${bname}</td><td style="color:${r.type==='sale'?'#15803d':'var(--red)'};font-weight:700">${r.type==='sale'?'+':'-'}$${r.amount.toFixed(2)}</td><td><button class="btn btn-sm btn-red" onclick="deleteFinEntry(${r.id})">✕</button></td></tr>`;}).join('');
+}
+
+function logFinance() {
+  const type=document.getElementById('fin-type-d').value;
+  const amt=parseFloat(document.getElementById('fin-amount-d').value);
+  const desc=document.getElementById('fin-desc-d').value.trim();
+  const batchId=document.getElementById('fin-batch-d').value;
+  if(!amt){toast('⚠️ Enter an amount');return;}
+  data.financeRecords.push({id:data.counters.financeCounter++,type,amount:amt,desc:desc||(FIN_LABEL[type]||type),date:new Date().toISOString().slice(0,10),batchId:batchId?parseInt(batchId):null});
+  document.getElementById('fin-amount-d').value='';document.getElementById('fin-desc-d').value='';
+  pushData();renderAll();toast('✅ Finance entry saved');
+}
+
+function deleteFinEntry(id) {
+  data.financeRecords=data.financeRecords.filter(r=>r.id!==id);
+  pushData();renderAll();toast('🗑️ Entry deleted');
+}
+
+// ── Feeding ──────────────────────────────────────────────────────
+function renderFeeding() {
+  const tbody=document.getElementById('feed-tbody');
+  if(!tbody)return;
+  const sorted=[...(data.feedLogs||[])].sort((a,b)=>new Date(b.date+' '+b.time)-new Date(a.date+' '+a.time)).slice(0,30);
+  tbody.innerHTML=sorted.length===0?'<tr><td colspan="6" class="empty-msg">No feed logs yet</td></tr>'
+    :sorted.map(r=>`<tr><td>${fmtDate(r.date)} ${r.time}</td><td>${r.pig}</td><td>${r.feedType}</td><td>${r.amount}kg</td><td style="font-weight:700">${r.total>0?'$'+r.total.toFixed(2):'—'}</td><td style="font-size:12px">${r.notes||'—'}</td></tr>`).join('');
+}
+
+function logFeed() {
+  const pig=document.getElementById('feed-pig-d')?.value;
+  const feedType=document.getElementById('feed-type-d').value;
+  const amt=parseFloat(document.getElementById('feed-amount-d').value);
+  const costPkg=parseFloat(document.getElementById('feed-cost-d').value)||0;
+  const notes=document.getElementById('feed-notes-d').value.trim();
+  if(!pig||!amt){toast('⚠️ Select pig/group and enter amount');return;}
+  const now=new Date();
+  const timeStr=(now.getHours()<10?'0':'')+now.getHours()+':'+(now.getMinutes()<10?'0':'')+now.getMinutes();
+  const total=amt*costPkg;
+  if(!data.feedLogs)data.feedLogs=[];
+  if(!data.counters.feedLogCounter)data.counters.feedLogCounter=1;
+  data.feedLogs.push({id:data.counters.feedLogCounter++,pig,feedType,amount:amt,costPkg,total,date:now.toISOString().slice(0,10),time:timeStr,notes});
+  if(total>0){if(!data.financeRecords)data.financeRecords=[];data.financeRecords.push({id:data.counters.financeCounter++,type:'feed',amount:total,desc:pig+' — '+feedType+' ('+amt+'kg)',date:now.toISOString().slice(0,10),batchId:null});}
+  document.getElementById('feed-amount-d').value='';document.getElementById('feed-cost-d').value='';document.getElementById('feed-notes-d').value='';
+  pushData();renderAll();toast('✅ Feed logged'+(total>0?' — $'+total.toFixed(2)+' added to finance':''));
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+connect();
+fetch('/api/data').then(r=>r.json()).then(d=>{data=d;renderAll();}).catch(()=>{});
+</script>
+</body>
+</html>
