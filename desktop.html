@@ -399,9 +399,11 @@ function toast(msg) {
 
 // ── WebSocket connection ─────────────────────────────────────────
 function connect() {
-  ws = new WebSocket('ws://'+location.host);
+  // Use wss:// on HTTPS (Railway/cloud), ws:// on HTTP (local)
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host);
   ws.onopen = () => { document.getElementById('sync-dot').classList.add('connected'); document.getElementById('sync-label').textContent = 'Connected'; };
-  ws.onclose = () => { document.getElementById('sync-dot').classList.remove('connected'); document.getElementById('sync-label').textContent = 'Disconnected'; setTimeout(connect, 3000); };
+  ws.onclose = () => { document.getElementById('sync-dot').classList.remove('connected'); document.getElementById('sync-label').textContent = 'Reconnecting...'; setTimeout(connect, 3000); };
   ws.onmessage = (e) => {
     try {
       const msg = JSON.parse(e.data);
